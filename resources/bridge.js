@@ -86,6 +86,11 @@
                     if (!comment) throw { message: '无法读取原收藏备注，保留原收藏' };
                     data = { error: false, body: { tags: tag.value.split(/\s+/).filter(Boolean),
                                                  comment: comment.value } };
+                } else if (request.response_type === 'raw_json') {
+                    try { data = await response.json(); }
+                    catch (_) { throw { message: '接口未返回 JSON，请检查登录或验证页面', fatal: true }; }
+                    if (!data || typeof data !== 'object' || Array.isArray(data))
+                        throw { message: '接口响应格式变化', fatal: true };
                 } else data = await jsonResponse(response);
             }
             bridge.reply(id, JSON.stringify({ response: data }));

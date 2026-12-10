@@ -1,9 +1,17 @@
-# PixivBatchBookmark Windows 合一版 v1.1
+# Pixiv 艺术馆 Windows 合一版 v2.0
 
-v1.1 在新版和旧版均增加“快速公开收藏”“快速私密收藏”。登录后粘贴作品 ID 或链接，
-点击对应快捷按钮即可自动解析、去重并直接开始，无需先选择模式或再次确认。
-快捷按钮复用原来的请求间隔、状态核验、同模式跳过、标签/备注保留和失败恢复；
-任务执行期间禁用，防止重复启动。原来的普通批量收藏和取消收藏入口保留。
+v2.0 在保留 **PixivBatchBookmark 合一版 v1.1** 全部批量收藏能力（快速公开/私密收藏、串行核验与恢复、原 WPF 旧版一键切换）的基础上，完整升级为 **Pixiv 艺术馆 Windows 桌面版**：
+
+- **现代磨砂玻璃桌面界面**：左侧 210px 磨砂侧边栏导航一键切换「批量收藏 / 艺术馆首页 / 我的收藏 / 全站搜索 / 外观与设置」，主工作区采用当前壁纸实时生成的柔光氛围底色（Mica 风格），彻底避免竖图裁切干扰；点击「沉浸预览 / 看看兽娘麻麻˃ 𖥦 ˂ 」可完整无裁切欣赏整张壁纸。
+- **艺术馆首页与壁纸空间**：大画幅壁纸展示卡（竖图自动柔化补边完整展示）、实时亮度/模糊/遮罩调色台、壁纸环境动态取色（自动 4.5:1 对比度校正）、定时自动轮换（15 分钟 / 1 小时 / 6 小时 / 每天）以及本地壁纸历史管理（最多 16 条，支持单删、收藏到 Pixiv、一键切换与清空）。
+- **我的收藏（插画 + 小说）**：直接复用本机 Chromium 登录会话与代理，支持公开/私密收藏与标签/本人收藏链接筛选、已加载内搜索与排序、影院级多图原图预览（支持 `Ctrl+滚轮` 缩放、方向键翻页、设为壁纸、取消收藏、一键加入批量队列）。
+- **全站多模式搜索**：
+  - **壁纸标签联想与搜索**：输入防抖联想、90 秒短时缓存、多标签精确 AND（最多 10 个标签）与自由词模糊搜索，竖屏高清优先排序；
+  - **作者模糊搜索与作者主页**：浏览作者头像、简介、全部公开静态插画与小说；
+  - **小说搜索与长文阅读器**：支持 Ruby 注音、章节标题、分页与插图标记格式化、字号调节与直接收藏/取消收藏。
+- **外观与材质主题**：支持「纸艺浅色 / 深色石墨 / 白雾玻璃」三套材质主题与动态壁纸强调色，并继续完整保留顶栏悬浮胶囊中的「切换到旧版（原 WPF）」「切换壁纸」「看看兽娘麻麻˃ 𖥦 ˂ 」沉浸展示模式。
+
+## v1.1 继承说明与架构
 
 将原 [WPF 旧项目](https://github.com/37f/PixivBatchBookmark-Windows-old) 完整接入本 PySide6 新项目。
 **一个完整程序包、一个启动入口，默认打开新版。** 点击新版顶栏的“切换到旧版”，
@@ -20,9 +28,9 @@ Qt 与 WPF 使用独立进程协调显示，发布包内包含旧版自包含运
 
 ## 合一版构建与下载
 
-- [v1.1 Windows x64 完整便携包](https://github.com/37f/PixivBatchBookmark-Windows/releases/download/v1.1/PixivBatchBookmark_Unified_v1.1_win-x64.zip)
-- [v1.1 完整源码](https://github.com/37f/PixivBatchBookmark-Windows/releases/download/v1.1/PixivBatchBookmark_Unified_v1.1_source.zip)
-- [发布说明与校验文件](https://github.com/37f/PixivBatchBookmark-Windows/releases/tag/v1.1)
+- [v2.0 Windows x64 完整便携包](https://github.com/37f/PixivBatchBookmark-Windows/releases/download/v2.0/PixivBatchBookmark_Unified_v2.0_win-x64.zip)
+- [v2.0 完整源码](https://github.com/37f/PixivBatchBookmark-Windows/releases/download/v2.0/PixivBatchBookmark_Unified_v2.0_source.zip)
+- [发布说明与校验文件](https://github.com/37f/PixivBatchBookmark-Windows/releases/tag/v2.0)
 
 原发布编号 `v1.1.0` 已调整为 `v1.0`，保留原始构建附件；本次快速收藏更新编号为 `v1.1`。
 
@@ -44,7 +52,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -RunUiSmoke
 dist/PixivBatchBookmark/PixivBatchBookmark.exe  # 统一入口
 dist/PixivBatchBookmark/_internal/            # 新版 Qt/Python 运行文件
 dist/PixivBatchBookmark/legacy/               # 原旧版与完整 .NET 运行文件
-dist/PixivBatchBookmark_Unified_v1.1_win-x64.zip
+dist/PixivBatchBookmark_Unified_v2.0_win-x64.zip
 ```
 
 源码运行双击 `run.bat`：首次安装 Python 依赖，并测试/构建旧版，再启动新版。

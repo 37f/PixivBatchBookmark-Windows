@@ -8,7 +8,10 @@ datas = [(str(root / 'resources' / name), 'resources')
 
 a = Analysis(
     [str(root / 'main.py')], pathex=[str(root)], binaries=[], datas=datas,
-    hiddenimports=['PySide6.QtWebEngineCore', 'PySide6.QtWebEngineWidgets', 'PySide6.QtWebChannel'],
+    hiddenimports=[
+        'PySide6.QtWebEngineCore', 'PySide6.QtWebEngineWidgets', 'PySide6.QtWebChannel',
+        'PIL.Image', 'PIL.ImageEnhance', 'PIL.ImageFilter',
+    ],
     hookspath=[], hooksconfig={}, runtime_hooks=[],
     excludes=['tkinter', 'PyQt5', 'PyQt6'], noarchive=False,
 )
