@@ -103,15 +103,19 @@ class MainWindow(QMainWindow):
         self.version_switcher.availability_changed.connect(self._refresh_version_button)
         self.version_switcher.failed.connect(self._version_error)
         self.session.login_changed.connect(self._login_changed)
+        if hasattr(self.session, 'checking_changed'):
+            self.session.checking_changed.connect(self._checking_changed)
         self.controller.item_done.connect(self._item_done)
         self.controller.progress.connect(self._progress)
         self.controller.state_changed.connect(self.task_label.setText)
         self.controller.finished.connect(self._finished)
+        self._checking_login = bool(getattr(self.session, 'is_checking_login', False))
+        self._checking_changed(self._checking_login)
         self._login_changed(
             self.session.logged_in,
             '已登录：' + self.session.user_name if self.session.logged_in else '尚未登录 · 点击登录',
         )
-        self.log('Pixiv 艺术馆 Windows v2.0 已就绪。')
+        self.log(f'Pixiv 艺术馆 Windows v{VERSION} 已就绪。')
         if offline:
             self.log('离线启动：可预览界面、壁纸与解析；点击登录后连接 Pixiv。')
         elif session is None:
@@ -253,8 +257,12 @@ class MainWindow(QMainWindow):
         mini_row = QHBoxLayout()
         mini_row.setSpacing(6)
         self.refresh_button = button('检查', self.session.check_login, 'pillBtn')
+        self.cancel_check_button = button('中断检查', self.cancel_login_check, 'danger')
+        self.cancel_check_button.setToolTip('立即中断正在进行的 Pixiv 登录状态检查')
+        self.cancel_check_button.setVisible(False)
         self.clear_login_button = button('清除', self.clear_login, 'danger')
         mini_row.addWidget(self.refresh_button, 1)
+        mini_row.addWidget(self.cancel_check_button, 1)
         mini_row.addWidget(self.clear_login_button, 1)
         al.addLayout(mini_row)
 
@@ -459,6 +467,7 @@ class MainWindow(QMainWindow):
         self.settings_view.rotation_changed.connect(self._set_rotation_minutes)
         self.settings_view.open_login.connect(self.show_login)
         self.settings_view.check_login.connect(self.session.check_login)
+        self.settings_view.cancel_check_login.connect(self.cancel_login_check)
         self.settings_view.clear_login.connect(self.clear_login)
         self.settings_view.open_proxy.connect(self.proxy_settings)
         self.settings_view.clear_history.connect(self._clear_wallpaper_history)
@@ -815,6 +824,20 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, '导入失败', str(error))
         self.parse_input()
 
+    def _checking_changed(self, checking: bool):
+        self._checking_login = bool(checking)
+        self.refresh_button.setVisible(not self._checking_login)
+        self.cancel_check_button.setVisible(self._checking_login)
+        self.cancel_check_button.setEnabled(self._checking_login and not self._busy)
+        self.settings_view.set_checking_login(self._checking_login)
+        if hasattr(self, 'login_cancel_check_button') and self.login_cancel_check_button is not None:
+            self.login_cancel_check_button.setVisible(self._checking_login)
+
+    def cancel_login_check(self):
+        if hasattr(self.session, 'cancel_login_check') and self.session.cancel_login_check():
+            self.log('已手动中断登录状态检查。')
+            self.show_notice('已中断登录检查')
+
     def _login_changed(self, logged_in, text):
         self.login_label.setText(('● ' if logged_in else '○ ') + text)
         is_dark = self.settings.get('theme_mode') == 'dark'
@@ -841,6 +864,9 @@ class MainWindow(QMainWindow):
             theme_layout.addWidget(QLabel('请在 Pixiv 官方网页完成登录，成功后点击「返回首页并检查」。'), 1)
             theme_layout.addWidget(button('打开登录页', self.session.open_login, 'pillBtn'))
             theme_layout.addWidget(button('返回首页并检查', self.session.load_home, 'primary'))
+            self.login_cancel_check_button = button('中断检查', self.cancel_login_check, 'danger')
+            self.login_cancel_check_button.setVisible(self._checking_login)
+            theme_layout.addWidget(self.login_cancel_check_button)
             layout.addWidget(theme)
             layout.addWidget(self.session.view, 1)
             layout.addWidget(button('完成，返回主界面', self.login_dialog.hide, 'softAccent'))
@@ -946,9 +972,12 @@ class MainWindow(QMainWindow):
             self.input_edit, self.parse_button, self.paste_button, self.import_button,
             self.clear_button, self.bookmark_button, self.remove_button,
             self.quick_public_button, self.quick_private_button, self.public_radio,
-            self.private_radio, self.login_button, self.refresh_button, self.clear_login_button, self.proxy_button,
+            self.private_radio, self.login_button, self.refresh_button, self.cancel_check_button,
+            self.clear_login_button, self.proxy_button,
         ):
             widget.setEnabled(not busy)
+        if not busy:
+            self.cancel_check_button.setEnabled(getattr(self, '_checking_login', False))
         self.pause_button.setEnabled(busy)
         self.stop_button.setEnabled(busy)
         self.export_button.setEnabled(not busy)

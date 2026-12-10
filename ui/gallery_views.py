@@ -1207,6 +1207,7 @@ class SettingsView(QWidget):
     rotation_changed = Signal(int)
     open_login = Signal()
     check_login = Signal()
+    cancel_check_login = Signal()
     clear_login = Signal()
     open_proxy = Signal()
     clear_history = Signal()
@@ -1285,8 +1286,13 @@ class SettingsView(QWidget):
         b_login = QPushButton('登录 Pixiv')
         b_login.setObjectName('primary')
         b_login.clicked.connect(self.open_login.emit)
-        b_check = QPushButton('检查登录')
-        b_check.clicked.connect(self.check_login.emit)
+        self.check_login_btn = QPushButton('检查登录')
+        self.check_login_btn.clicked.connect(self.check_login.emit)
+        self.cancel_check_btn = QPushButton('中断检查')
+        self.cancel_check_btn.setObjectName('danger')
+        self.cancel_check_btn.setToolTip('立即中断正在进行的 Pixiv 登录状态检查')
+        self.cancel_check_btn.setVisible(False)
+        self.cancel_check_btn.clicked.connect(self.cancel_check_login.emit)
         b_proxy = QPushButton('代理设置')
         b_proxy.clicked.connect(self.open_proxy.emit)
         b_clear_login = QPushButton('清除登录')
@@ -1298,7 +1304,7 @@ class SettingsView(QWidget):
         b_legacy = QPushButton('切换原 WPF 旧版')
         b_legacy.setObjectName('softAccent')
         b_legacy.clicked.connect(self.switch_legacy.emit)
-        for b in (b_login, b_check, b_proxy, b_clear_login, b_clear_hist, b_legacy):
+        for b in (b_login, self.check_login_btn, self.cancel_check_btn, b_proxy, b_clear_login, b_clear_hist, b_legacy):
             b_row.addWidget(b)
         nl.addLayout(b_row)
         lay.addWidget(net_card)
@@ -1314,6 +1320,10 @@ class SettingsView(QWidget):
 
     def set_login_status(self, text: str):
         self.account_status.setText(f'当前状态：{text}')
+
+    def set_checking_login(self, checking: bool):
+        self.check_login_btn.setVisible(not checking)
+        self.cancel_check_btn.setVisible(checking)
 
     def set_history_count(self, count: int, minutes: int):
         if minutes <= 0:

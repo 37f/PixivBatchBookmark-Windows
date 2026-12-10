@@ -1,6 +1,10 @@
-# Pixiv 艺术馆 Windows 合一版 v2.0
+# Pixiv 艺术馆 Windows 合一版 v2.1
 
-v2.0 在保留 **PixivBatchBookmark 合一版 v1.1** 全部批量收藏能力（快速公开/私密收藏、串行核验与恢复、原 WPF 旧版一键切换）的基础上，完整升级为 **Pixiv 艺术馆 Windows 桌面版**：
+v2.1 在 **Pixiv 艺术馆 Windows v2.0** 的基础上新增：
+- **登录检查「中断检查」按钮**：侧边栏账号卡、设置页与登录窗口顶栏在检查登录期间同步显示红色「中断检查」按钮，一键立即停止网络等待与超时计时。
+- **作者多图壁纸滑动浏览**：作品预览画布支持未缩放时鼠标左右拖拽滑动与滚轮/触控板切页，多图作品下方自动显示横向缩略图胶片条并预加载相邻原图。
+
+v2.0/v2.1 在保留 **PixivBatchBookmark 合一版 v1.1** 全部批量收藏能力（快速公开/私密收藏、串行核验与恢复、原 WPF 旧版一键切换）的基础上，完整升级为 **Pixiv 艺术馆 Windows 桌面版**：
 
 - **现代磨砂玻璃桌面界面**：左侧 210px 磨砂侧边栏导航一键切换「批量收藏 / 艺术馆首页 / 我的收藏 / 全站搜索 / 外观与设置」，主工作区采用当前壁纸实时生成的柔光氛围底色（Mica 风格），彻底避免竖图裁切干扰；点击「沉浸预览 / 看看兽娘麻麻˃ 𖥦 ˂ 」可完整无裁切欣赏整张壁纸。
 - **艺术馆首页与壁纸空间**：大画幅壁纸展示卡（竖图自动柔化补边完整展示）、实时亮度/模糊/遮罩调色台、壁纸环境动态取色（自动 4.5:1 对比度校正）、定时自动轮换（15 分钟 / 1 小时 / 6 小时 / 每天）以及本地壁纸历史管理（最多 16 条，支持单删、收藏到 Pixiv、一键切换与清空）。
@@ -28,9 +32,9 @@ Qt 与 WPF 使用独立进程协调显示，发布包内包含旧版自包含运
 
 ## 合一版构建与下载
 
-- [v2.0 Windows x64 完整便携包](https://github.com/37f/PixivBatchBookmark-Windows/releases/download/v2.0/PixivBatchBookmark_Unified_v2.0_win-x64.zip)
-- [v2.0 完整源码](https://github.com/37f/PixivBatchBookmark-Windows/releases/download/v2.0/PixivBatchBookmark_Unified_v2.0_source.zip)
-- [发布说明与校验文件](https://github.com/37f/PixivBatchBookmark-Windows/releases/tag/v2.0)
+- [v2.1 Windows x64 完整便携包](https://github.com/37f/PixivBatchBookmark-Windows/releases/download/v2.1/PixivBatchBookmark_Unified_v2.1_win-x64.zip)
+- [v2.1 完整源码](https://github.com/37f/PixivBatchBookmark-Windows/releases/download/v2.1/PixivBatchBookmark_Unified_v2.1_source.zip)
+- [发布说明与校验文件](https://github.com/37f/PixivBatchBookmark-Windows/releases/tag/v2.1)
 
 原发布编号 `v1.1.0` 已调整为 `v1.0`，保留原始构建附件；本次快速收藏更新编号为 `v1.1`。
 
@@ -52,7 +56,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -RunUiSmoke
 dist/PixivBatchBookmark/PixivBatchBookmark.exe  # 统一入口
 dist/PixivBatchBookmark/_internal/            # 新版 Qt/Python 运行文件
 dist/PixivBatchBookmark/legacy/               # 原旧版与完整 .NET 运行文件
-dist/PixivBatchBookmark_Unified_v2.0_win-x64.zip
+dist/PixivBatchBookmark_Unified_v2.1_win-x64.zip
 ```
 
 源码运行双击 `run.bat`：首次安装 Python 依赖，并测试/构建旧版，再启动新版。

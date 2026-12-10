@@ -134,6 +134,71 @@ class QtIntegrationTests(unittest.TestCase):
         self.assertFalse(self.session.logged_in)
         wait_until(lambda: self.session.logged_in)
 
+    def test_cancel_login_check_aborts_pending_check_and_toggles_button(self):
+        window = MainWindow(session=self.session)
+        try:
+            window.show()
+            APP.processEvents()
+            self.assertFalse(window.cancel_check_button.isVisible())
+            self.assertTrue(window.settings_view.cancel_check_btn.isHidden())
+            self.session.check_login()
+            APP.processEvents()
+            self.assertTrue(self.session.is_checking_login)
+            self.assertTrue(window.cancel_check_button.isVisible())
+            self.assertFalse(window.refresh_button.isVisible())
+            self.assertFalse(window.settings_view.cancel_check_btn.isHidden())
+            window.cancel_check_button.click()
+            APP.processEvents()
+            self.assertFalse(self.session.is_checking_login)
+            self.assertFalse(self.session.logged_in)
+            self.assertFalse(window.cancel_check_button.isVisible())
+            self.assertTrue(window.settings_view.cancel_check_btn.isHidden())
+            self.assertTrue(window.refresh_button.isVisible())
+            self.assertIn('已中断登录检查', window.login_label.text())
+            # Ensure a subsequent check recovers cleanly for later tests.
+            self.session.check_login()
+            wait_until(lambda: self.session.logged_in)
+        finally:
+            window.close()
+
+    def test_artwork_preview_multi_page_swipe_and_filmstrip(self):
+        from pixiv.tag_search import PixivArtwork
+        from ui.gallery_dialogs import ArtworkPreviewDialog
+
+        window = MainWindow(session=self.session)
+        try:
+            art = PixivArtwork(
+                id='97003966', title='多图壁纸', artist='Demo',
+                width=1200, height=1800, thumb_url='', artist_id='12345',
+            )
+            dlg = ArtworkPreviewDialog(art, window.gallery, window.media_cache, window.library, False, parent=window)
+            dlg.show()
+            dlg.pages = [
+                {'index': 0, 'preview': '', 'original': ''},
+                {'index': 1, 'preview': '', 'original': ''},
+                {'index': 2, 'preview': '', 'original': ''},
+            ]
+            dlg.current_page = 0
+            dlg._rebuild_filmstrip()
+            dlg._update_pager_buttons()
+            APP.processEvents()
+            self.assertTrue(dlg.filmstrip_scroll.isVisible())
+            self.assertEqual(len(dlg._filmstrip_items), 3)
+            self.assertTrue(dlg.scroll.can_drag_swipe)
+            self.assertEqual(dlg.page_badge.text(), '1 / 3')
+            dlg.scroll.swipe_page.emit(1)
+            self.assertEqual(dlg.current_page, 1)
+            self.assertEqual(dlg.page_badge.text(), '2 / 3')
+            dlg.scroll.swipe_page.emit(1)
+            self.assertEqual(dlg.current_page, 2)
+            self.assertEqual(dlg.page_badge.text(), '3 / 3')
+            dlg._jump_page(0)
+            self.assertEqual(dlg.current_page, 0)
+            self.assertEqual(dlg.page_badge.text(), '1 / 3')
+            dlg.close()
+        finally:
+            window.close()
+
     def test_actual_browser_add_and_delete(self):
         response, error = self.fetch(Request('POST', '/ajax/illusts/bookmarks/add',
             {'illust_id': '97003966', 'restrict': 1, 'tags': [], 'comment': ''}))

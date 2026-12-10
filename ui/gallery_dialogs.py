@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QCursor, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
@@ -15,7 +17,51 @@ from ui.components import FlowLayout, RoundedImageWidget, SegmentedControl, make
 
 
 class _ZoomScrollArea(QScrollArea):
+    """Cinema stage supporting Ctrl+Wheel zoom, horizontal drag-swipe, and wheel page flipping."""
+
     zoom_delta = Signal(float)
+    swipe_page = Signal(int)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._drag_origin_x: float | None = None
+        self._drag_origin_y: float | None = None
+        self._last_wheel_flip_ms: float = 0.0
+        self.swipe_enabled: bool = False
+        self.can_drag_swipe: bool = True
+
+    def set_swipe_mode(self, multi_page: bool, zoomed: bool):
+        self.swipe_enabled = multi_page
+        self.can_drag_swipe = multi_page and not zoomed
+        if self.can_drag_swipe:
+            self.viewport().setCursor(QCursor(Qt.CursorShape.OpenHandCursor))
+        else:
+            self.viewport().unsetCursor()
+
+    def mousePressEvent(self, event):
+        if self.can_drag_swipe and event.button() == Qt.MouseButton.LeftButton:
+            pos = event.position()
+            self._drag_origin_x = pos.x()
+            self._drag_origin_y = pos.y()
+            self.viewport().setCursor(QCursor(Qt.CursorShape.ClosedHandCursor))
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if self._drag_origin_x is not None and event.button() == Qt.MouseButton.LeftButton:
+            dx = event.position().x() - self._drag_origin_x
+            dy = event.position().y() - (self._drag_origin_y or 0.0)
+            self._drag_origin_x = None
+            self._drag_origin_y = None
+            if self.can_drag_swipe:
+                self.viewport().setCursor(QCursor(Qt.CursorShape.OpenHandCursor))
+            if abs(dx) >= 54 and abs(dx) > abs(dy) * 1.25:
+                # Drag left -> next page (+1); drag right -> previous page (-1)
+                self.swipe_page.emit(1 if dx < 0 else -1)
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
 
     def wheelEvent(self, event):
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
@@ -23,6 +69,20 @@ class _ZoomScrollArea(QScrollArea):
             self.zoom_delta.emit(delta)
             event.accept()
             return
+        if self.swipe_enabled and self.can_drag_swipe:
+            ad = event.angleDelta()
+            pd = event.pixelDelta()
+            primary = ad.x() if abs(ad.x()) > abs(ad.y()) else ad.y()
+            if primary == 0:
+                primary = pd.x() if abs(pd.x()) > abs(pd.y()) else pd.y()
+            if abs(primary) >= 24:
+                now = time.monotonic() * 1000.0
+                if now - self._last_wheel_flip_ms >= 220.0:
+                    self._last_wheel_flip_ms = now
+                    # Scroll down / swipe left -> next (+1); scroll up / swipe right -> prev (-1)
+                    self.swipe_page.emit(1 if primary < 0 else -1)
+                event.accept()
+                return
         super().wheelEvent(event)
 
 
@@ -96,11 +156,30 @@ class ArtworkPreviewDialog(QDialog):
         self.scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.scroll.setStyleSheet('QScrollArea { background: #0b0b0f; border-radius: 16px; border: 1px solid rgba(255,255,255,28); }')
         self.scroll.zoom_delta.connect(lambda factor: self._set_zoom(self.zoom_factor * factor))
+        self.scroll.swipe_page.connect(self._go_page)
         self.image_label = QLabel('正在加载原图…')
         self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.image_label.setStyleSheet('color: #b8b4ae; background: transparent;')
         self.scroll.setWidget(self.image_label)
         stage_col.addWidget(self.scroll, 1)
+
+        # Horizontal multi-page thumbnail filmstrip (auto-shown when artwork has >1 images)
+        self.filmstrip_scroll = QScrollArea()
+        self.filmstrip_scroll.setWidgetResizable(True)
+        self.filmstrip_scroll.setFixedHeight(86)
+        self.filmstrip_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.filmstrip_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.filmstrip_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.filmstrip_scroll.viewport().setAutoFillBackground(False)
+        self.filmstrip_host = QWidget()
+        self.filmstrip_host.setObjectName('scrollPage')
+        self.filmstrip_lay = QHBoxLayout(self.filmstrip_host)
+        self.filmstrip_lay.setContentsMargins(2, 4, 2, 4)
+        self.filmstrip_lay.setSpacing(8)
+        self.filmstrip_scroll.setWidget(self.filmstrip_host)
+        self.filmstrip_scroll.setVisible(False)
+        self._filmstrip_items: list[tuple[QFrame, RoundedImageWidget]] = []
+        stage_col.addWidget(self.filmstrip_scroll)
 
         pager_bar = QHBoxLayout()
         self.prev_btn = QPushButton('← 上一页')
@@ -109,7 +188,7 @@ class ArtworkPreviewDialog(QDialog):
         self.next_btn = QPushButton('下一页 →')
         self.next_btn.setObjectName('pillBtn')
         self.next_btn.clicked.connect(lambda: self._go_page(1))
-        hint = QLabel('快捷键：← / → 切换分页 · Ctrl + 滚轮缩放 · Esc 关闭')
+        hint = QLabel('多图可左右拖拽 / 滚轮滑动 / ← → 切页 · Ctrl + 滚轮缩放 · Esc 关闭')
         hint.setObjectName('subtle')
         pager_bar.addWidget(self.prev_btn)
         pager_bar.addWidget(self.next_btn)
@@ -194,6 +273,7 @@ class ArtworkPreviewDialog(QDialog):
                 return
             self.pages = pages
             self.current_page = 0
+            self._rebuild_filmstrip()
             self._update_pager_buttons()
             self._load_page(0)
 
@@ -226,25 +306,85 @@ class ArtworkPreviewDialog(QDialog):
             lbl.setObjectName('statMuted')
             self.tags_flow.addWidget(lbl)
 
+    def _rebuild_filmstrip(self):
+        while self.filmstrip_lay.count():
+            item = self.filmstrip_lay.takeAt(0)
+            if item.widget():
+                item.widget().hide()
+                item.widget().setParent(None)
+                item.widget().deleteLater()
+        self._filmstrip_items.clear()
+        multi = len(self.pages) > 1
+        self.filmstrip_scroll.setVisible(multi)
+        if not multi:
+            return
+        for idx, page in enumerate(self.pages):
+            frame = QFrame()
+            frame.setFixedSize(72, 72)
+            fl = QVBoxLayout(frame)
+            fl.setContentsMargins(3, 3, 3, 3)
+            thumb = RoundedImageWidget(radius=8, placeholder_text=f'P{idx + 1}', clickable=True)
+            thumb.set_badge(f'{idx + 1}')
+            thumb.clicked.connect(lambda i=idx: self._jump_page(i))
+            fl.addWidget(thumb)
+            self.filmstrip_lay.addWidget(frame)
+            self._filmstrip_items.append((frame, thumb))
+            preview_url = page.get('preview') or ''
+            if preview_url:
+                cached = self.media_cache.cached_pixmap(preview_url)
+                if cached is not None:
+                    thumb.set_pixmap(cached)
+                else:
+                    def _set_t(pix, target=thumb):
+                        try:
+                            if pix is not None and self.isVisible():
+                                target.set_pixmap(pix)
+                        except RuntimeError:
+                            pass
+                    self.media_cache.load_pixmap(preview_url, _set_t)
+        self.filmstrip_lay.addStretch()
+        self._highlight_filmstrip()
+
+    def _highlight_filmstrip(self):
+        for idx, (frame, _) in enumerate(self._filmstrip_items):
+            if idx == self.current_page:
+                frame.setStyleSheet('QFrame { border: 2px solid #d4a67c; border-radius: 10px; background: rgba(212,166,124,42); }')
+                self.filmstrip_scroll.ensureWidgetVisible(frame, 24, 0)
+            else:
+                frame.setStyleSheet('QFrame { border: 1px solid rgba(255,255,255,28); border-radius: 10px; background: transparent; }')
+
     def _update_pager_buttons(self):
         total = max(1, len(self.pages))
         self.page_badge.setText(f'{self.current_page + 1} / {total}')
         self.prev_btn.setEnabled(self.current_page > 0)
         self.next_btn.setEnabled(self.current_page + 1 < len(self.pages))
+        self.scroll.set_swipe_mode(len(self.pages) > 1, self.zoom_factor > 1.02)
+        self._highlight_filmstrip()
 
-    def _go_page(self, delta: int):
-        target = self.current_page + delta
-        if 0 <= target < len(self.pages):
+    def _jump_page(self, target: int):
+        if 0 <= target < len(self.pages) and target != self.current_page:
             self.current_page = target
             self.zoom_factor = 1.0
             self.zoom_fit_btn.setText('100%')
             self._update_pager_buttons()
             self._load_page(target)
 
+    def _go_page(self, delta: int):
+        target = self.current_page + delta
+        if 0 <= target < len(self.pages):
+            self._jump_page(target)
+
     def _load_page(self, idx: int):
         page = self.pages[idx]
         self._current_raw = None
-        self.status_badge.setText('加载原图中…')
+        self.status_badge.setText(f'加载第 {idx + 1} / {len(self.pages)} 张原图中…' if len(self.pages) > 1 else '加载原图中…')
+
+        # Preload adjacent pages for instant swiping
+        for adj in (idx + 1, idx - 1):
+            if 0 <= adj < len(self.pages):
+                adj_orig = self.pages[adj].get('original') or ''
+                if adj_orig:
+                    self.media_cache.load_original(adj_orig, lambda *_: None)
 
         def _orig_done(raw, err):
             if not self.isVisible() or self.current_page != idx:
@@ -274,6 +414,7 @@ class ArtworkPreviewDialog(QDialog):
     def _set_zoom(self, value: float):
         self.zoom_factor = max(0.5, min(4.0, value))
         self.zoom_fit_btn.setText(f'{int(self.zoom_factor * 100)}%')
+        self.scroll.set_swipe_mode(len(self.pages) > 1, self.zoom_factor > 1.02)
         self._render_pixmap()
 
     def _render_pixmap(self):
@@ -701,6 +842,8 @@ class AuthorProfileDialog(QDialog):
         while self.content_layout.count():
             item = self.content_layout.takeAt(0)
             if item.widget():
+                item.widget().hide()
+                item.widget().setParent(None)
                 item.widget().deleteLater()
 
         if self.active_tab == 0:
@@ -718,6 +861,13 @@ class AuthorProfileDialog(QDialog):
             cols = 4
             for idx, cand in enumerate(self.illust_items):
                 grid.addWidget(self._build_artwork_card(cand), idx // cols, idx % cols)
+            for c in range(cols):
+                grid.setColumnStretch(c, 1)
+            if 0 < len(self.illust_items) < cols:
+                for c in range(len(self.illust_items), cols):
+                    spacer = QWidget()
+                    spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+                    grid.addWidget(spacer, 0, c)
             self.content_layout.addWidget(grid_host)
             self.content_layout.addStretch()
         else:

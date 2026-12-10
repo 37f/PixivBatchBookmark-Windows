@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = 'PixivBatchBookmark'
-VERSION = '2.0'
+VERSION = '2.1'
 WALLPAPERS = ('background.png', 'background_pink.jpg')
 THEME_MODES = ('light', 'dark', 'mist')
 ROTATION_INTERVALS = (0, 15, 60, 360, 1440)
